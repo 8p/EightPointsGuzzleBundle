@@ -106,7 +106,7 @@ class Logger implements LoggerInterface, ResetInterface
 
     public function addTransferTimeByRequestId(?string $requestId, float $transferTime): void
     {
-        if (array_key_exists($requestId, $this->messages)) {
+        if ($requestId !== null && array_key_exists($requestId, $this->messages)) {
             $this->messages[$requestId]->setTransferTime($transferTime);
         }
     }

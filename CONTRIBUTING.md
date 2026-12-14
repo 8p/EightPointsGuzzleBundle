@@ -26,41 +26,50 @@ When contributing code to this bundle, you must follow the [Symfony coding stand
 Most open-source Bundles and libraries used by Symfony also follow the same guidelines, and you should too.  
 Remember that the main advantage of standards is that every piece of code looks and feels familiar, it's not about this or that being more readable.
 
-### Annotations
-Rules:
-- write full path of classes
-- write `@param` if method has parameters
-- write `@return`
-- don't align parameters
+### Code style
+The code style is checked by [PHP-CS-Fixer][3] (`@PSR12` and `@Symfony` rule sets, see [`.php-cs-fixer.dist.php`](.php-cs-fixer.dist.php)) on every pull request.
+In short:
+- use native types for parameters, properties and return values
+- write `@param`/`@return` annotations only when they add information to native types (e.g. `PluginInterface[]`)
+- import classes with `use` statements and write short class names, also in annotations
+- don't align parameters in annotations
 
 Example:
 ```php
+use EightPoints\Bundle\GuzzleBundle\Log\LoggerInterface;
+
 /**
- * @param array $config
- * @param \EightPoints\Bundle\GuzzleBundle\Log\LoggerInterface $logger
- *
- * @return bool
+ * @param array<string, mixed> $config
  */
-public function randomMethod(array $config, LoggerInterface $logger) : bool
+public function randomMethod(array $config, LoggerInterface $logger): bool
 {
     // method logic
-    
+
     return true;
 }
 ```
 
+PHP-CS-Fixer is not part of the dev dependencies, install it globally (e.g. `composer global require friendsofphp/php-cs-fixer`) and run:
+- `composer cs-check` to see the violations
+- `composer cs-fix` to fix them
+
+### Static analysis
+The code is checked by [PHPStan][4] (level 8, see [`phpstan.neon`](phpstan.neon)) on every pull request. Run it locally with `composer phpstan`.
+
 ## Testing
 
 ### PHPUnit
-Though we have GitHub Actions running tests on every push you do, it would be nice to make sure you run PHPUnit locally before push to upstream.  
+Though we have GitHub Actions running tests on every pull request, it would be nice to make sure you run PHPUnit locally before push to upstream.  
 The easiest way to run tests is to execute this in project root directory - `vendor/bin/simple-phpunit`
 
 ### Infection PHP
-For now we can not include Infection PHP in the repo, because some Symfony 2.7 dependencies are not compatible with Infection. 
-But you can always install Infection globally and run it for project with:
+Infection PHP is not part of the dev dependencies, but the repository contains its configuration ([`infection.json.dist`](infection.json.dist)).
+You can install Infection globally and run it for project with:
 - `composer global require infection/infection`
-- update your $PATH variable in `~/.bash_profile` to contain path to composer binary files `~/.composer/vendor/bin`. Beware for some systems path might be slightly different!
+- make sure the global composer binaries directory is in your `$PATH` (run `composer global config bin-dir --absolute` to find it)
 - `infection --threads=4` in the project root
 
 [1]: https://github.com/8p/EightPointsGuzzleBundle/issues
 [2]: https://symfony.com/doc/current/contributing/code/standards.html
+[3]: https://github.com/PHP-CS-Fixer/PHP-CS-Fixer
+[4]: https://phpstan.org

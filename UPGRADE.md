@@ -2,6 +2,55 @@
 
 This document describes the changes needed when upgrading from one version to another.
 
+## Upgrading From 8.x to 9.0
+
+### Step 1: upgrade PHP, Symfony and Guzzle
+
+Minimum required versions were raised:
+- PHP 8.1
+- Symfony 6.0 (Symfony 5.x is no longer supported)
+- Guzzle 7.4.5 (Guzzle 6.x is no longer supported)
+
+### Step 2: replace usage of `EightPoints\Bundle\GuzzleBundle\Events\Event`
+
+The class `EightPoints\Bundle\GuzzleBundle\Events\Event` was removed.
+`PreTransactionEvent` and `PostTransactionEvent` now extend `Symfony\Contracts\EventDispatcher\Event` directly.
+If you type-hint or extend the removed class, use `Symfony\Contracts\EventDispatcher\Event` or the concrete event class instead.
+
+### Step 3: remove usage of deprecated parameters
+
+The following container parameters were removed, without replacement:
+- `eight_points_guzzle.middleware.class`
+- `eight_points_guzzle.plugin.header.headers`
+
+### Step 4: follow native typing rules
+
+Properties and methods of the bundle classes now declare native types (for example `protected array $plugins`
+in `EightPointsGuzzleBundle`). If your classes extend classes from the bundle, redeclared properties and overridden
+methods must declare compatible types, otherwise PHP throws a fatal error.
+
+`DebugExtension::getName()` was removed: it is not used by Twig anymore.
+
+### Step 5: plugins: `build()` and `boot()` must return `void`
+
+`PluginInterface::build()` and `PluginInterface::boot()` now declare a `void` return type.
+Plugins usually extend `Symfony\Component\HttpKernel\Bundle\Bundle`, whose `build()` and `boot()` have no native
+return type on Symfony 6.x, so inheriting them causes a fatal error. Override both in the plugin:
+
+```php
+public function build(ContainerBuilder $container): void
+{
+    parent::build($container);
+}
+
+public function boot(): void
+{
+    parent::boot();
+}
+```
+
+On Symfony 7+ `Bundle` already declares `void`, so the overrides are not required there, but they are harmless.
+
 ## FrankenPHP / worker mode (no BC break)
 
 Logger services are tagged with `kernel.reset` and implement `Symfony\Contracts\Service\ResetInterface`.
@@ -20,7 +69,7 @@ Minimum required PHP version was raised to 7.1 and Symfony to 4.0.
 ### Step 2: remove usage of GuzzleEventListenerInterface
 
 The interface `GuzzleEventListenerInterface` was removed.
-Please read the [documentation](https://github.com/8p/EightPointsGuzzleBundle#listening-to-events) in case you want to listen pre/post translation events for specific client.
+Please read the [documentation](https://github.com/8p/EightPointsGuzzleBundle#listening-to-events) in case you want to listen pre/post transaction events for specific client.
 
 ### Step 3: follow strict typing rules
 

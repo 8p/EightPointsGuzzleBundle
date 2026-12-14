@@ -7,7 +7,7 @@ Let’s see how easy it is to create your own single-file plugin!
 ### Middleware
 
 > If you are not familiar with `middleware` definition, then first read this great article provided by Guzzle team: 
-> [http://docs.guzzlephp.org/en/stable/handlers-and-middleware.html#middleware][6]
+> [http://docs.guzzlephp.org/en/stable/handlers-and-middleware.html#middleware][7]
 
 The primary goal of plugins is to provide possibility of configuration of middlewares for each guzzle client individually.
 
@@ -85,8 +85,7 @@ eight_points_guzzle:
 Adjust your configuration file and try to clear cache using command `bin/console cache:clear` and you will observe an error:
 
 ```bash
-In ArrayNode.php line 311:
-Unrecognized option "magic_header" under "eight_points_guzzle.clients.httpbin_client.plugin"  
+Unrecognized option "magic_header" under "eight_points_guzzle.clients.httpbin_client.plugin". Available options are "".
 ```
 
 It’s OK, because Guzzle Bundle does not know anything about `magic_header` plugin and such a configuration.
@@ -120,7 +119,7 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
     /**
      * @param ArrayNodeDefinition $pluginNode
      */
-    public function addConfiguration(ArrayNodeDefinition $pluginNode)
+    public function addConfiguration(ArrayNodeDefinition $pluginNode): void
     {
 
     }
@@ -131,7 +130,7 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
      * @param string $clientName
      * @param Definition $handler
      */
-    public function loadForClient(array $config, ContainerBuilder $container, string $clientName, Definition $handler)
+    public function loadForClient(array $config, ContainerBuilder $container, string $clientName, Definition $handler): void
     {
 
     }
@@ -140,18 +139,37 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
      * @param array $configs
      * @param ContainerBuilder $container
      */
-    public function load(array $configs, ContainerBuilder $container)
+    public function load(array $configs, ContainerBuilder $container): void
     {
 
+    }
+
+    /**
+     * @param ContainerBuilder $container
+     */
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+    }
+
+    public function boot(): void
+    {
+        parent::boot();
     }
 }
 ```
 
-Note that we implemented `PluginInterface` interface and defined 4 methods:
-- `load` - used to load xml/yaml/etc configuration
-- `loadForClient` - called after clients services are defined in container builder
+Note that we implemented `PluginInterface` interface and defined 6 methods:
+- `load` - called once with the processed configuration of Guzzle Bundle; used to load xml/yaml/etc service definitions
+- `loadForClient` - called for each client while its handler stack is being built (before the client service itself is registered)
 - `addConfiguration` - called when configuration tree of Guzzle Bundle is being built
 - `getPluginName` - called to get plugin identifier *(plugin name)*
+- `build` - called when the bundle is built, e.g. to register compiler passes
+- `boot` - called when the bundle is booted
+
+`build` and `boot` only delegate to the parent `Bundle` here, but they must be declared:
+`PluginInterface` requires them to return `void`, and on Symfony 6.x `Bundle::build()` and `Bundle::boot()`
+have no native return type, so inheriting them causes a fatal error. On Symfony 7+ the overrides are harmless.
 
 First define plugin name:
 
@@ -184,7 +202,7 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
     /**
      * @param ArrayNodeDefinition $pluginNode
      */
-    public function addConfiguration(ArrayNodeDefinition $pluginNode)
+    public function addConfiguration(ArrayNodeDefinition $pluginNode): void
     {
         $pluginNode
             ->addDefaultsIfNotSet()
@@ -198,42 +216,46 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
 ```
 
 During the construction of configuration tree of Guzzle Bundle the node is created for each plugin and this node is passed to each plugin in `addConfiguration` method.
-Here you have possibility to add any nodes you want. In out case we added just one scalar and nullable node with key `header_value`.
+Here you have possibility to add any nodes you want. In our case we added just one scalar and nullable node with key `header_value`.
 
 You can read more about configuration [here][2].
 
 ### Connect Plugin with Guzzle Bundle
 
-The plugin does not do anything significant, but it is ready to be connected to Guzzle Bundle:
+The plugin does not do anything significant, but it is ready to be connected to Guzzle Bundle.
+
+Bundles are instantiated by `registerBundles()`, which by default comes from `MicroKernelTrait`.
+Override it in `src/Kernel.php` to pass the plugin to the constructor of Guzzle Bundle:
 
 ```diff
   // src/Kernel.php
-  
-  // ...
+
+  namespace App;
+
 + use App\GuzzlePlugin\MagicHeaderPlugin;
-  
++ use EightPoints\Bundle\GuzzleBundle\EightPointsGuzzleBundle;
+  use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+  use Symfony\Component\HttpKernel\Kernel as BaseKernel;
+
   class Kernel extends BaseKernel
   {
-      // ...
-  
-      public function registerBundles()
-      {
-          $contents = require $this->getProjectDir().'/config/bundles.php';
-          foreach ($contents as $class => $envs) {
-              if (isset($envs['all']) || isset($envs[$this->environment])) {
--                 yield new $class();
-+                 if ($class === \EightPoints\Bundle\GuzzleBundle\EightPointsGuzzleBundle::class) {
+      use MicroKernelTrait;
++
++     public function registerBundles(): iterable
++     {
++         $contents = require $this->getBundlesPath();
++         foreach ($contents as $class => $envs) {
++             if ($envs[$this->environment] ?? $envs['all'] ?? false) {
++                 if ($class === EightPointsGuzzleBundle::class) {
 +                     yield new $class([
 +                         new MagicHeaderPlugin(),
 +                     ]);
 +                 } else {
 +                     yield new $class();
 +                 }
-              }
-          }
-      }
-  
-      // ...
++             }
++         }
++     }
   }
 ```
 
@@ -260,7 +282,7 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
      * @param string $clientName
      * @param Definition $handler
      */
-    public function loadForClient(array $config, ContainerBuilder $container, string $clientName, Definition $handler)
+    public function loadForClient(array $config, ContainerBuilder $container, string $clientName, Definition $handler): void
     {
         if ($config['header_value']) {
             // Create DI definition of middleware
@@ -282,7 +304,9 @@ class MagicHeaderPlugin extends Bundle implements PluginInterface
 }
 ```
 
-Note that `loadForClient` method is executed for each client defined in `eight_points_guzzle` configuration file.
+Note that `loadForClient` method is executed for each client whose configuration contains the `magic_header` key.
+Because `addConfiguration` uses `addDefaultsIfNotSet()`, that key is always present, so here it is executed for each client
+defined in `eight_points_guzzle` configuration file (with `header_value` set to `null` for clients that don't configure it).
 
 Read more about handler stack [here][6].
 
@@ -290,11 +314,25 @@ Read more about handler stack [here][6].
 
 It’s time to test!
 
-Just call anywhere the client and execute GET request:
+Inject the client anywhere (for example in a controller) and execute GET request:
 
 ```php
-$this->get('eight_points_guzzle.client.httpbin_client')->get('');
+use GuzzleHttp\ClientInterface;
+
+// ...
+
+public function __construct(private ClientInterface $httpbinClientClient)
+{
+}
+
+public function callHttpbin(): void
+{
+    $this->httpbinClientClient->request('GET', '');
+}
 ```
+
+The client is autowired by the argument name: the client name in camelCase followed by `Client`
+(read more in [Autowiring Clients](./autowiring-clients.md)).
 
 Trigger this action and open Symfony Profiler:
 

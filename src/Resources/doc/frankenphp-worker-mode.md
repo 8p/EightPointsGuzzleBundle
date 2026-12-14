@@ -11,7 +11,7 @@ Symfony resets services tagged with `kernel.reset` between requests. Without tha
 |-----------|----------|
 | In-memory `Logger` (profiler logging) | Implements `ResetInterface` and is tagged with `kernel.reset` so buffered messages (including request/response bodies) are cleared after each request. |
 | `HttpDataCollector` | `reset()` also clears attached loggers, so state is wiped even if `collect()` did not run. |
-| `options.cookies: true` | Injects a shared `CookieJar` service tagged with `kernel.reset` (`clear`), so cookies do not leak between requests on a singleton client. |
+| `options.cookies: true` | Injects a dedicated `CookieJar` service per client (`eight_points_guzzle.cookie_jar.<client>`) tagged with `kernel.reset` (`clear`), so cookies do not leak between requests on a singleton client. |
 
 ## Recommendations
 

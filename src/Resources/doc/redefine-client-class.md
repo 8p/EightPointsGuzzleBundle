@@ -19,8 +19,7 @@ And now we have two possibilities to change the default class:
 
 #### Global
 
-Redefine `eight_points_guzzle.http_client.class` parameter.
-For example in `config/services.yaml` for Symfony 4 and in `app/config/parameters.yml` in Symfony 2 and 3:
+Redefine `eight_points_guzzle.http_client.class` parameter, for example in `config/services.yaml`:
 
 ```yaml
 parameters:
@@ -39,3 +38,13 @@ eight_points_guzzle:
 ```
 
 This method will redefine client class only for specific GuzzleBundle client.
+
+#### Autowiring
+
+With both methods each client can be autowired by `GuzzleHttp\ClientInterface` and the variable name
+(read more in [Autowiring Clients](autowiring-clients.md)).
+Only the second method also registers an alias for the custom class, so a client can be autowired by it as well:
+
+```php
+public function __construct(AwesomeClient $apiPaymentClient)
+```

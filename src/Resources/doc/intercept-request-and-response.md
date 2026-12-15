@@ -48,7 +48,7 @@ class PaymentApiGuzzleEventListener
 }
 ```
 
-It's important to note that `Response` is immutable. As such, `withHeader` method does not change the request
+It's important to note that PSR-7 requests and responses are immutable. As such, `withHeader` method does not change the request
 by reference, but rather clones it, changes it and then returns it.
 
 Now, just writing this class won't make it fire for every request on the `payment` client.
@@ -101,6 +101,7 @@ Now we can implement the `onPostTransaction` method on our service:
 namespace App\EventListener;
 
 use EightPoints\Bundle\GuzzleBundle\Events\PostTransactionEvent;
+use Symfony\Component\HttpFoundation\Response;
 
 class PaymentApiGuzzleEventListener
 {
@@ -111,16 +112,24 @@ class PaymentApiGuzzleEventListener
      */
     public function onPostTransaction(PostTransactionEvent $event)
     {
-        // get response from the event
+        // get response from the event (null if the request failed without a response, e.g. connection error)
         $response = $event->getTransaction();
 
         // check if response status code is 403
-        if ($response->getStatusCode() === Response::HTTP_FORBIDDEN) {
+        if ($response !== null && $response->getStatusCode() === Response::HTTP_FORBIDDEN) {
             // invalidate token
         }
     }
 }
 ```
+
+Note how the post transaction event behaves when the request fails:
+- The event is dispatched for failed requests too. `getTransaction()` returns the response attached to the exception
+  (for example a 4xx or 5xx response when `http_errors` is enabled), or `null` when there is no response at all
+  (for example a connection error or a timeout).
+- For failed requests the original exception is re-thrown after the listeners are called, so replacing the response
+  with `setTransaction()` has no effect. Replacing the response only works for successful requests
+  (including 4xx and 5xx responses when `http_errors` is disabled).
 
 ## Using event subscribers instead of listeners
 
@@ -133,6 +142,7 @@ use EightPoints\Bundle\GuzzleBundle\Events\GuzzleEvents;
 use EightPoints\Bundle\GuzzleBundle\Events\PreTransactionEvent;
 use EightPoints\Bundle\GuzzleBundle\Events\PostTransactionEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Response;
 
 class PaymentApiGuzzleEventSubscriber implements EventSubscriberInterface
 {
@@ -156,22 +166,22 @@ class PaymentApiGuzzleEventSubscriber implements EventSubscriberInterface
      */
     public function onPostTransaction(PostTransactionEvent $event)
     {
-        // get response from the event
+        // get response from the event (null if the request failed without a response, e.g. connection error)
         $response = $event->getTransaction();
 
         // check if response status code is 403
-        if ($response->getStatusCode() === Response::HTTP_FORBIDDEN) {
+        if ($response !== null && $response->getStatusCode() === Response::HTTP_FORBIDDEN) {
             // invalidate token
         }
     }
     
-     public static function getSubscribedEvents()
-     {
-         return [
-             GuzzleEvents::preTransactionFor('payment') => 'onPreTransaction',
-             GuzzleEvents::postTransactionFor('payment') => 'onPostTransaction'
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            GuzzleEvents::preTransactionFor('payment') => 'onPreTransaction',
+            GuzzleEvents::postTransactionFor('payment') => 'onPostTransaction',
         ];
-     }
+    }
 }
 ```
 

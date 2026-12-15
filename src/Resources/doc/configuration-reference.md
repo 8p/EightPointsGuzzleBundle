@@ -12,10 +12,10 @@ eight_points_guzzle:
 
 ```yaml
 eight_points_guzzle:
-    # (de)activate logging; default: %kernel.debug%
+    # (de)activate logging (Symfony logger and Guzzle panel in Symfony Profiler); default: %kernel.debug%
     logging: true
 
-    # (de)activate profiler; default: %kernel.debug%
+    # (de)activate request timing in the "Performance" panel of Symfony Profiler; default: %kernel.debug%
     profiling: true
 
     # configure when a response is considered to be slow (in ms); default 0 (disabled)
@@ -28,11 +28,15 @@ eight_points_guzzle:
             # Read more here: https://github.com/8p/EightPointsGuzzleBundle/blob/master/src/Resources/doc/redefine-client-class.md
             class: 'Namespace\Of\Your\Client\AwesomeClient'
 
-            # NOTE: This option makes Guzzle Client as lazy (https://symfony.com/doc/master/service_container/lazy_services.html)
+            # NOTE: This option makes Guzzle Client as lazy (https://symfony.com/doc/current/service_container/lazy_services.html)
             lazy: true # Default `false`
 
-            # Allows to configure logging mode on a specific client
-            logging: null # Default null, possible values: null (global settings), true, false, request, request_and_response_headers
+            # Allows to configure logging mode on a specific client.
+            # Default: the global `logging` setting (omit the option to use it).
+            # Possible values: true (same as request_and_response), false (same as none), none, request,
+            # request_and_response_headers, request_and_response.
+            # It only applies when global `logging` is enabled: it can restrict logging for a client, not enable it.
+            logging: request
 
             # Handler class to be used for the client
             handler: 'GuzzleHttp\Handler\MockHandler'
@@ -49,9 +53,11 @@ eight_points_guzzle:
                 # Find proper php const, for example CURLOPT_SSLVERSION, remove CURLOPT_ and transform to lower case.
                 # List of curl options: http://php.net/manual/en/function.curl-setopt.php
                 curl:
-                    sslversion: 1 # or !php/const:CURL_HTTP_VERSION_1_0 for symfony >= 3.2
+                    sslversion: 1 # or !php/const CURL_SSLVERSION_TLSv1
 
                 timeout: 30
+
+                read_timeout: 5.0
 
                 connect_timeout: 3.14
 
@@ -76,15 +82,16 @@ eight_points_guzzle:
 
                 cert: ['/path/server.pem', 'password']
 
+                # NOTE: form_params and multipart cannot be used at the same time
                 form_params:
                     foo: 'bar'
                     baz: ['hi', 'there!']
 
-                multipart:
-                    - name: 'foo'
-                      contents: 'data'
-                      headers:
-                        'X-Baz' => 'bar'
+                # multipart:
+                #     - name: 'foo'
+                #       contents: 'data'
+                #       headers:
+                #           X-Baz: 'bar'
 
                 sink: '/path/to/file'
 
@@ -98,7 +105,14 @@ eight_points_guzzle:
 
                 cookies: false
 
+                # NOTE: a string value is applied to "http" requests only (it is converted to `http: 'tcp://localhost:8125'`),
+                # use the array form below to proxy "https" requests too
                 proxy: 'tcp://localhost:8125'
+
+                # proxy:
+                #     http: 'tcp://localhost:8125'
+                #     https: 'tcp://localhost:9124'
+                #     no: ['.mit.edu', 'foo.com'] # hosts that should not be proxied
 
             # plugin settings
             plugin:

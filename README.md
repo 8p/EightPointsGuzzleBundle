@@ -16,11 +16,11 @@
 [![Total Downloads](https://poser.pugx.org/eightpoints/guzzle-bundle/downloads.png)](https://packagist.org/packages/eightpoints/guzzle-bundle)
 [![Monthly Downloads](https://poser.pugx.org/eightpoints/guzzle-bundle/d/monthly.png)](https://packagist.org/packages/eightpoints/guzzle-bundle)
 [![Latest Stable Version](https://poser.pugx.org/eightpoints/guzzle-bundle/v/stable.png)](https://packagist.org/packages/eightpoints/guzzle-bundle)
-[![Build Status](https://github.com/8p/EightPointsGuzzleBundle/workflows/PHPUnit/badge.svg)](https://github.com/8p/EightPointsGuzzleBundle/actions?query=branch%3Amaster+workflow%3APHPUnit)
+[![Build Status](https://github.com/8p/EightPointsGuzzleBundle/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/8p/EightPointsGuzzleBundle/actions/workflows/ci.yml?query=branch%3Amaster)
 [![Scrutinizer Score](https://scrutinizer-ci.com/g/8p/EightPointsGuzzleBundle/badges/quality-score.png?b=master)](https://scrutinizer-ci.com/g/8p/EightPointsGuzzleBundle/)
 [![License](https://poser.pugx.org/eightpoints/guzzle-bundle/license)](https://packagist.org/packages/eightpoints/guzzle-bundle)
 
-This bundle integrates [Guzzle 7.x|8.x][1] into [Symfony][16]. Guzzle is a PHP library for building RESTful web service clients.
+This bundle integrates [Guzzle 7.x|8.x][1] into [Symfony][15]. Guzzle is a PHP library for building RESTful web service clients.
 
 GuzzleBundle follows semantic versioning. Read more on [semver.org][2].
 
@@ -42,7 +42,7 @@ To install this bundle, run the command below on the command line and you will g
 composer require eightpoints/guzzle-bundle
 ```
 
-_Note: this bundle has a [Symfony Flex Recipe][14] to automatically register and configure this bundle into your symfony application._
+_Note: this bundle has a [Symfony Flex Recipe][13] to automatically register and configure this bundle into your symfony application._
 
 If your project does *not* use Symfony Flex the following needs to be added to `config/bundles.php` manually:
 
@@ -74,7 +74,7 @@ eight_points_guzzle:
         payment:
             base_url: 'http://api.payment.example'
 
-            # NOTE: This option marks this Guzzle Client as lazy (https://symfony.com/doc/master/service_container/lazy_services.html)
+            # NOTE: This option marks this Guzzle Client as lazy (https://symfony.com/doc/current/service_container/lazy_services.html)
             lazy: true # Default `false`
 
             # guzzle client options (full description here: https://guzzle.readthedocs.org/en/latest/request-options.html)
@@ -120,13 +120,12 @@ Suppose you have the following controller that requires a Guzzle Client:
 
 namespace App\Controller;
 
-use Guzzle\Client;
+use GuzzleHttp\Client;
 
 class ExampleController
 {
-    public function __construct(Client $client)
+    public function __construct(private Client $client)
     {
-        $this->client = $client;
     }
 }
 ```
@@ -140,7 +139,7 @@ services:
         arguments: ['@eight_points_guzzle.client.payment']
 ```
 
-For projects that use [autowiring][18], please refer to [our documentation on autowiring](src/Resources/doc/autowiring-clients.md).
+For projects that use [autowiring][16], please refer to [our documentation on autowiring](src/Resources/doc/autowiring-clients.md).
 
 ----
 
@@ -150,39 +149,39 @@ This bundle allows to register and integrate plugins to extend functionality of 
 
 ### Installation
 
-In order to install a plugin, find the following lines in `src/Kernel.php`:
+Plugins are passed to the constructor of the bundle. Bundles are instantiated by `registerBundles()`, which by default
+comes from `MicroKernelTrait`, so in order to install a plugin, override this method in `src/Kernel.php`:
 
 ```php
-foreach ($contents as $class => $envs) {
-    if ($envs[$this->environment] ?? $envs['all'] ?? false) {
-        yield new $class();
-    }
-}
-```
+class Kernel extends BaseKernel
+{
+    use MicroKernelTrait;
 
-and replace them with the following:
-
-```php
-foreach ($contents as $class => $envs) {
-    if ($envs[$this->environment] ?? $envs['all'] ?? false) {
-        if ($class === \EightPoints\Bundle\GuzzleBundle\EightPointsGuzzleBundle::class) {
-            yield new $class([
-                new \Gregurco\Bundle\GuzzleBundleOAuth2Plugin\GuzzleBundleOAuth2Plugin(),
-            ]);
-        } else {
-            yield new $class();
+    public function registerBundles(): iterable
+    {
+        $contents = require $this->getBundlesPath();
+        foreach ($contents as $class => $envs) {
+            if ($envs[$this->environment] ?? $envs['all'] ?? false) {
+                if ($class === \EightPoints\Bundle\GuzzleBundle\EightPointsGuzzleBundle::class) {
+                    yield new $class([
+                        new \Gregurco\Bundle\GuzzleBundleOAuth2Plugin\GuzzleBundleOAuth2Plugin(),
+                    ]);
+                } else {
+                    yield new $class();
+                }
+            }
         }
     }
 }
 ```
 
 ### Known and Supported Plugins
-- [gregurco/GuzzleBundleWssePlugin][5]
-- [gregurco/GuzzleBundleCachePlugin][6]
-- [gregurco/GuzzleBundleOAuth2Plugin][7]
-- [neirda24/GuzzleBundleHeaderForwardPlugin][12]
-- [neirda24/GuzzleBundleHeaderDisableCachePlugin][13]
-- [EugenGanshorn/GuzzleBundleRetryPlugin][15]
+- [gregurco/GuzzleBundleWssePlugin][4]
+- [gregurco/GuzzleBundleCachePlugin][5]
+- [gregurco/GuzzleBundleOAuth2Plugin][6]
+- [neirda24/GuzzleBundleHeaderForwardPlugin][11]
+- [neirda24/GuzzleBundleHeaderDisableCachePlugin][12]
+- [EugenGanshorn/GuzzleBundleRetryPlugin][14]
 
 ----
 
@@ -209,7 +208,7 @@ services:
             # Listen for client specific pre transaction events (will only receive events for the "payment" client)
             - { name: 'kernel.event_listener', event: 'eight_points_guzzle.pre_transaction.payment', method: 'onPrePaymentTransaction' }
 
-            - # Listen for generic post transaction event (will receive events for all clients)
+            # Listen for generic post transaction event (will receive events for all clients)
             - { name: 'kernel.event_listener', event: 'eight_points_guzzle.post_transaction', method: 'onPostTransaction' }
             # Listen for client specific post transaction events (will only receive events for the "payment" client)
             - { name: 'kernel.event_listener', event: 'eight_points_guzzle.post_transaction.payment', method: 'onPostPaymentTransaction' }
@@ -226,7 +225,8 @@ For more information, read the docs on [intercepting requests and responses](src
 
 ### Logging
 
-All requests are logged to Symfony's default logger (`@logger` service) with the following (default) format:
+When logging is enabled (`logging` option, enabled by default only when `%kernel.debug%` is true), all requests are logged
+to Symfony's default logger (`@logger` service, `eight_points_guzzle` channel) with the following (default) format:
 ```
 [{datetime}] eight_points_guzzle.{log_level}: {method} {uri} {code}
 ```
@@ -236,8 +236,11 @@ Example:
 [2017-12-01 00:00:00] eight_points_guzzle.INFO: GET http://api.domain.tld 200
 ```
 
+Requests that received a response are logged with `INFO` level (including 4xx and 5xx responses),
+requests that failed without a response (e.g. connection errors) are logged with `NOTICE` level.
+
 You can change the message format by overriding the `eight_points_guzzle.symfony_log_formatter.pattern` parameter.
-For all options please refer to [Guzzle's MessageFormatter][8].
+For all options please refer to [Guzzle's MessageFormatter][7].
 
 ----
 
@@ -260,9 +263,9 @@ In case your project uses autowiring this suggestion does not apply.
 ## Contributing
 👍 If you would like to contribute to this bundle, please read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-<img src="/src/Resources/doc/img/icon_slack.png" alt="Slack" title="Slack" style="width: 23px; margin-right: -4px;" /> Join our Slack channel on [Symfony Devs][9] for discussions, questions and more: [#8p-guzzlebundle][10].
+<img src="/src/Resources/doc/img/icon_slack.png" alt="Slack" title="Slack" style="width: 23px; margin-right: -4px;" /> Join our Slack channel on [Symfony Devs][8] for discussions, questions and more: [#8p-guzzlebundle][9].
 
-🎉 Thanks to all [contributors][11] who participated in this project.
+🎉 Thanks to all [contributors][10] who participated in this project.
 
 ----
 
@@ -276,6 +279,7 @@ so it is safe to use with [FrankenPHP worker mode](src/Resources/doc/frankenphp-
 - [Configuration Reference](src/Resources/doc/configuration-reference.md)
 - [Disable throwing exceptions on HTTP errors (4xx and 5xx responses)](src/Resources/doc/disable-exception-on-http-error.md)
 - [Environment variables integration](src/Resources/doc/environment-variables-integration.md)
+- [FrankenPHP / long-running worker compatibility](src/Resources/doc/frankenphp-worker-mode.md)
 - [How to create a single-file plugin](src/Resources/doc/how-to-create-a-single-file-plugin.md)
 - [How to redefine class used for clients](src/Resources/doc/redefine-client-class.md)
 - [Intercept request and response](src/Resources/doc/intercept-request-and-response.md)
@@ -289,18 +293,16 @@ This bundle is released under the [MIT license](LICENSE).
 [1]: http://guzzlephp.org/
 [2]: http://semver.org/
 [3]: https://packagist.org/packages/eightpoints/guzzle-bundle
-[4]: https://github.com/symfony/flex
-[5]: https://github.com/gregurco/GuzzleBundleWssePlugin
-[6]: https://github.com/gregurco/GuzzleBundleCachePlugin
-[7]: https://github.com/gregurco/GuzzleBundleOAuth2Plugin
-[8]: https://github.com/guzzle/guzzle/blob/6.3.0/src/MessageFormatter.php#L14
-[9]: https://symfony.com/slack-invite
-[10]: https://symfony-devs.slack.com/messages/C8LUKU6JD
-[11]: https://github.com/8p/EightPointsGuzzleBundle/graphs/contributors
-[12]: https://github.com/Neirda24/GuzzleBundleHeaderForwardPlugin
-[13]: https://github.com/Neirda24/GuzzleBundleHeaderDisableCachePlugin
-[14]: https://github.com/symfony/recipes-contrib/tree/master/eightpoints/guzzle-bundle
-[15]: https://github.com/EugenGanshorn/GuzzleBundleRetryPlugin
-[16]: https://symfony.com/
-[17]: https://github.com/symfony/skeleton
-[18]: https://symfony.com/doc/current/service_container/autowiring.html
+[4]: https://github.com/gregurco/GuzzleBundleWssePlugin
+[5]: https://github.com/gregurco/GuzzleBundleCachePlugin
+[6]: https://github.com/gregurco/GuzzleBundleOAuth2Plugin
+[7]: https://github.com/guzzle/guzzle/blob/7.4.5/src/MessageFormatter.php#L13
+[8]: https://symfony.com/slack-invite
+[9]: https://symfony-devs.slack.com/messages/C8LUKU6JD
+[10]: https://github.com/8p/EightPointsGuzzleBundle/graphs/contributors
+[11]: https://github.com/Neirda24/GuzzleBundleHeaderForwardPlugin
+[12]: https://github.com/Neirda24/GuzzleBundleHeaderDisableCachePlugin
+[13]: https://github.com/symfony/recipes-contrib/tree/master/eightpoints/guzzle-bundle
+[14]: https://github.com/EugenGanshorn/GuzzleBundleRetryPlugin
+[15]: https://symfony.com/
+[16]: https://symfony.com/doc/current/service_container/autowiring.html

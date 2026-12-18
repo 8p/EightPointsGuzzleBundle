@@ -38,7 +38,9 @@ eight_points_guzzle:
             # It only applies when global `logging` is enabled: it can restrict logging for a client, not enable it.
             logging: request
 
-            # Handler class to be used for the client
+            # Class of the handler that sends the requests (default: chosen by Guzzle, usually cURL).
+            # Mostly used to mock the client in tests: set it only for the test environment.
+            # Read more here: https://github.com/8p/EightPointsGuzzleBundle/blob/master/src/Resources/doc/how-to-mock-clients-in-tests.md
             handler: 'GuzzleHttp\Handler\MockHandler'
 
             # guzzle client options (full description here: https://guzzle.readthedocs.org/en/latest/request-options.html)

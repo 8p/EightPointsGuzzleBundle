@@ -242,6 +242,21 @@ requests that failed without a response (e.g. connection errors) are logged with
 You can change the message format by overriding the `eight_points_guzzle.symfony_log_formatter.pattern` parameter.
 For all options please refer to [Guzzle's MessageFormatter][7].
 
+To write Guzzle logs to a separate Monolog handler (for example, a dedicated log file), register a handler for the
+`eight_points_guzzle` channel in your Monolog configuration:
+
+```yaml
+monolog:
+    channels:
+        - eight_points_guzzle
+    handlers:
+        eight_points_guzzle:
+            type: stream
+            path: "%kernel.logs_dir%/eight_points_guzzle.log"
+            level: info
+            channels: [eight_points_guzzle]
+```
+
 ----
 
 ## Suggestions

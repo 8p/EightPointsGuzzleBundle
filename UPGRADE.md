@@ -2,6 +2,25 @@
 
 This document describes the changes needed when upgrading from one version to another.
 
+## Upgrading From 9.0 to 9.1
+
+### Clients use their handler stack service
+
+No changes are needed in application code.
+
+The `eight_points_guzzle.handler_stack.<client name>` service is now the `HandlerStack` instance the client uses
+(before, it was a copy the client did not use), so changes made to it in tests, like `setHandler()`, now apply to the client.
+See [How to mock clients in tests](src/Resources/doc/how-to-mock-clients-in-tests.md).
+
+The `handler` argument of each client service definition (`eight_points_guzzle.client.<client name>`) is now
+a `Reference` to that service instead of an inline `Definition`.
+Plugins keep receiving the handler stack `Definition` in `loadForClient()`, nothing changes for them.
+If a compiler pass reads the client definition's `handler` argument, get the handler stack definition
+with `$container->getDefinition('eight_points_guzzle.handler_stack.<client name>')` instead.
+
+If your application redefines or decorates the `eight_points_guzzle.handler_stack.<client name>` service,
+this had no effect on the client before: now it does, so check that it still does what you expect.
+
 ## Upgrading From 8.x to 9.0
 
 ### Step 1: upgrade PHP, Symfony and Guzzle

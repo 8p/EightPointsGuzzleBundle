@@ -11,12 +11,12 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -458,6 +458,31 @@ class EightPointsGuzzleExtensionTest extends TestCase
         $this->assertInstanceOf(CookieJar::class, $client->getConfig('cookies'));
     }
 
+    /**
+     * @see https://github.com/8p/EightPointsGuzzleBundle/issues/177
+     */
+    public function testClientUsesHandlerStackService(): void
+    {
+        $container = $this->createContainer();
+        $extension = new EightPointsGuzzleExtension();
+        $config = $this->getConfigs();
+        $config[0]['clients']['test_api_lazy'] = ['lazy' => true];
+        $extension->load($config, $container);
+        $container->compile();
+
+        // swapping the handler on the service affects the client, also for lazy clients
+        foreach (['test_api', 'test_api_with_custom_class', 'test_api_lazy'] as $clientName) {
+            /** @var HandlerStack $handlerStack */
+            $handlerStack = $container->get(sprintf('eight_points_guzzle.handler_stack.%s', $clientName));
+            $handlerStack->setHandler(new MockHandler([new Response(418)]));
+
+            /** @var Client $client */
+            $client = $container->get(sprintf('eight_points_guzzle.client.%s', $clientName));
+            $response = $client->request('GET', 'http://api.domain.tld/', ['http_errors' => false]);
+            $this->assertSame(418, $response->getStatusCode());
+        }
+    }
+
     public function testCompilation(): void
     {
         $container = $this->createContainer();
@@ -530,9 +555,8 @@ class EightPointsGuzzleExtensionTest extends TestCase
         $clientOptions = $container->getDefinition($clientName)->getArgument(0);
         $this->assertArrayHasKey('handler', $clientOptions);
 
-        /** @var Definition $handler */
-        $handler = $clientOptions['handler'];
-        $this->assertInstanceOf(Definition::class, $handler);
+        $this->assertInstanceOf(Reference::class, $clientOptions['handler']);
+        $handler = $container->getDefinition((string) $clientOptions['handler']);
 
         return array_filter($handler->getMethodCalls(), function (array $a) {
             return isset($a[1][1]) && $a[1][1] === 'log';

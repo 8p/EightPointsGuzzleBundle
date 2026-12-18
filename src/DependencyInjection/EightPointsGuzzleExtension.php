@@ -69,9 +69,12 @@ class EightPointsGuzzleExtension extends Extension
         foreach ($config['clients'] as $name => $options) {
             $options['logging'] = $logging ? ($options['logging'] ?? true) : false;
 
+            $this->createHandler($container, $name, $options, $profiling);
+
             $argument = [
                 'base_uri' => $options['base_url'],
-                'handler' => $this->createHandler($container, $name, $options, $profiling),
+                // reference the handler stack service, so the client and the service share one HandlerStack instance
+                'handler' => new Reference($this->getHandlerStackServiceName($name)),
             ];
 
             // if present, add default options to the constructor argument for the Guzzle client
@@ -122,6 +125,10 @@ class EightPointsGuzzleExtension extends Extension
     }
 
     /**
+     * Registers the handler stack of the client as the "eight_points_guzzle.handler_stack.<client>" service.
+     *
+     * @todo 10.0: return the service id instead of the Definition (it is not used by load() anymore)
+     *
      * @param array<string, mixed> $options
      *
      * @throws BadMethodCallException
@@ -149,8 +156,7 @@ class EightPointsGuzzleExtension extends Extension
         $handler->setPublic(true);
         $handler->setLazy($options['lazy']);
 
-        $handlerStackServiceName = sprintf('eight_points_guzzle.handler_stack.%s', $clientName);
-        $container->setDefinition($handlerStackServiceName, $handler);
+        $container->setDefinition($this->getHandlerStackServiceName($clientName), $handler);
 
         if ($profiling) {
             $this->defineProfileMiddleware($container, $handler, $clientName);
@@ -174,6 +180,11 @@ class EightPointsGuzzleExtension extends Extension
         $handler->addMethodCall('unshift', [$eventExpression, 'events']);
 
         return $handler;
+    }
+
+    private function getHandlerStackServiceName(string $clientName): string
+    {
+        return sprintf('eight_points_guzzle.handler_stack.%s', $clientName);
     }
 
     private function convertLogMode(bool|int $logMode): int

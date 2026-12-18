@@ -281,6 +281,7 @@ so it is safe to use with [FrankenPHP worker mode](src/Resources/doc/frankenphp-
 - [Environment variables integration](src/Resources/doc/environment-variables-integration.md)
 - [FrankenPHP / long-running worker compatibility](src/Resources/doc/frankenphp-worker-mode.md)
 - [How to create a single-file plugin](src/Resources/doc/how-to-create-a-single-file-plugin.md)
+- [How to mock clients in tests](src/Resources/doc/how-to-mock-clients-in-tests.md)
 - [How to redefine class used for clients](src/Resources/doc/redefine-client-class.md)
 - [Intercept request and response](src/Resources/doc/intercept-request-and-response.md)
 

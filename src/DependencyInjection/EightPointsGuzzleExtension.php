@@ -173,7 +173,13 @@ class EightPointsGuzzleExtension extends Extension
             $loggerName = $this->defineLogger($container, $logMode, $clientName);
             $this->defineLogMiddleware($container, $handler, $clientName, $loggerName);
             $this->defineRequestTimeMiddleware($container, $handler, $clientName, $loggerName);
-            $this->attachSymfonyLogMiddlewareToHandler($handler);
+
+            $logChannel = $options['log_channel'] ?? Configuration::DEFAULT_LOG_CHANNEL;
+            if ($logChannel === Configuration::DEFAULT_LOG_CHANNEL) {
+                $this->attachSymfonyLogMiddlewareToHandler($handler);
+            } else {
+                $this->attachClientSymfonyLogMiddlewareToHandler($container, $handler, $clientName, $logChannel);
+            }
         }
 
         // goes on the end of the stack.
@@ -312,6 +318,27 @@ class EightPointsGuzzleExtension extends Extension
     }
 
     /**
+     * Logs the requests of the client to its own Monolog channel (the "log_channel" option),
+     * instead of the shared "eight_points_guzzle.middleware.symfony_log" service.
+     *
+     * The middleware is defined here, not by defineSymfonyLogMiddleware() and attachSymfonyLogMiddlewareToHandler(),
+     * so overriding those methods in a subclass does not affect clients with their own channel.
+     */
+    private function attachClientSymfonyLogMiddlewareToHandler(ContainerBuilder $container, Definition $handler, string $clientName, string $logChannel): void
+    {
+        $logMiddlewareDefinitionName = sprintf('eight_points_guzzle.middleware.symfony_log.%s', $clientName);
+        $logMiddlewareDefinition = new Definition('%eight_points_guzzle.middleware.symfony_log.class%');
+        $logMiddlewareDefinition->addArgument(new Reference('logger'));
+        $logMiddlewareDefinition->addArgument(new Reference('eight_points_guzzle.symfony_log_formatter'));
+        $logMiddlewareDefinition->setPublic(true);
+        $logMiddlewareDefinition->addTag('monolog.logger', ['channel' => $logChannel]);
+        $container->setDefinition($logMiddlewareDefinitionName, $logMiddlewareDefinition);
+
+        $logExpression = new Expression(sprintf("service('%s')", $logMiddlewareDefinitionName));
+        $handler->addMethodCall('push', [$logExpression, 'symfony_log']);
+    }
+
+    /**
      * Create Middleware For dispatching events
      */
     protected function createEventMiddleware(string $name): Definition
@@ -338,7 +365,7 @@ class EightPointsGuzzleExtension extends Extension
         $logMiddlewareDefinition->addArgument(new Reference('logger'));
         $logMiddlewareDefinition->addArgument(new Reference('eight_points_guzzle.symfony_log_formatter'));
         $logMiddlewareDefinition->setPublic(true);
-        $logMiddlewareDefinition->addTag('monolog.logger', ['channel' => 'eight_points_guzzle']);
+        $logMiddlewareDefinition->addTag('monolog.logger', ['channel' => Configuration::DEFAULT_LOG_CHANNEL]);
         $container->setDefinition('eight_points_guzzle.middleware.symfony_log', $logMiddlewareDefinition);
     }
 

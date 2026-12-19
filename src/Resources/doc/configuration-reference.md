@@ -38,6 +38,10 @@ eight_points_guzzle:
             # It only applies when global `logging` is enabled: it can restrict logging for a client, not enable it.
             logging: request
 
+            # Monolog channel of the log lines of this client (since 9.1); default: eight_points_guzzle
+            # Read more here: https://github.com/8p/EightPointsGuzzleBundle/blob/master/src/Resources/doc/logging.md
+            log_channel: payment_api
+
             # Class of the handler that sends the requests (default: chosen by Guzzle, usually cURL).
             # Mostly used to mock the client in tests: set it only for the test environment.
             # Read more here: https://github.com/8p/EightPointsGuzzleBundle/blob/master/src/Resources/doc/how-to-mock-clients-in-tests.md

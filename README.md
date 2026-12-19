@@ -226,21 +226,25 @@ For more information, read the docs on [intercepting requests and responses](src
 ### Logging
 
 When logging is enabled (`logging` option, enabled by default only when `%kernel.debug%` is true), all requests are logged
-to Symfony's default logger (`@logger` service, `eight_points_guzzle` channel) with the following (default) format:
+to Symfony's default logger (`@logger` service, `eight_points_guzzle` channel by default) with the following format:
 ```
-[{datetime}] eight_points_guzzle.{log_level}: {method} {uri} {code}
+[<date>] <channel>.<LEVEL>: <message> [] []
 ```
 
 Example:
 ```
-[2017-12-01 00:00:00] eight_points_guzzle.INFO: GET http://api.domain.tld 200
+[2017-12-01T00:00:00.000000+00:00] eight_points_guzzle.INFO: GET http://api.domain.tld 200 [] []
 ```
 
 Requests that received a response are logged with `INFO` level (including 4xx and 5xx responses),
 requests that failed without a response (e.g. connection errors) are logged with `NOTICE` level.
 
-You can change the message format by overriding the `eight_points_guzzle.symfony_log_formatter.pattern` parameter.
-For all options please refer to [Guzzle's MessageFormatter][7].
+You can change `<message>` by overriding the `eight_points_guzzle.symfony_log_formatter.pattern` parameter
+(default: `{method} {uri} {code}`). For all placeholders please refer to [Guzzle's MessageFormatter][7].
+The rest of the line comes from Monolog and is changed in its configuration (see the logging guide below).
+
+Read the [logging guide](src/Resources/doc/logging.md) to write the logs to their own file, log a client
+to its own channel (`log_channel` option) or change the format.
 
 ----
 
@@ -284,6 +288,7 @@ so it is safe to use with [FrankenPHP worker mode](src/Resources/doc/frankenphp-
 - [How to mock clients in tests](src/Resources/doc/how-to-mock-clients-in-tests.md)
 - [How to redefine class used for clients](src/Resources/doc/redefine-client-class.md)
 - [Intercept request and response](src/Resources/doc/intercept-request-and-response.md)
+- [Logging](src/Resources/doc/logging.md)
 
 ----
 

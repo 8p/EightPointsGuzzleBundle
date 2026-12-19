@@ -11,6 +11,8 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 
 class Configuration implements ConfigurationInterface
 {
+    public const DEFAULT_LOG_CHANNEL = 'eight_points_guzzle';
+
     protected string $alias;
 
     protected bool $debug;
@@ -89,6 +91,15 @@ class Configuration implements ConfigurationInterface
 
                                 return constant(Logger::class . '::LOG_MODE_' . strtoupper($value));
                             })
+                        ->end()
+                    ->end()
+                    ->scalarNode('log_channel')
+                        ->defaultValue(self::DEFAULT_LOG_CHANNEL)
+                        ->validate()
+                            ->ifTrue(function ($v) {
+                                return !is_string($v) || $v === '';
+                            })
+                            ->thenInvalid('log_channel must be a non-empty string (environment variables are not supported: the channel is needed when the container is built)')
                         ->end()
                     ->end()
                     ->scalarNode('handler')

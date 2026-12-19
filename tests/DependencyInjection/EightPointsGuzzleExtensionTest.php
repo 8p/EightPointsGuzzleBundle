@@ -5,6 +5,7 @@ namespace EightPoints\Bundle\GuzzleBundle\Tests\DependencyInjection;
 use EightPoints\Bundle\GuzzleBundle\DependencyInjection\Configuration;
 use EightPoints\Bundle\GuzzleBundle\DependencyInjection\EightPointsGuzzleExtension;
 use EightPoints\Bundle\GuzzleBundle\Log\DevNullLogger;
+use EightPoints\Bundle\GuzzleBundle\Middleware\SymfonyLogMiddleware;
 use EightPoints\Bundle\GuzzleBundle\PluginInterface;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
@@ -15,6 +16,7 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
@@ -271,6 +273,98 @@ class EightPointsGuzzleExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition('eight_points_guzzle.symfony_log_formatter'));
         $this->assertTrue($container->hasDefinition('eight_points_guzzle.twig_extension.debug'));
         $this->assertTrue($container->hasDefinition('eight_points_guzzle.middleware.symfony_log'));
+    }
+
+    /**
+     * @see https://github.com/8p/EightPointsGuzzleBundle/issues/318
+     */
+    public function testLoadWithLogChannel(): void
+    {
+        $config = $this->getConfigs();
+        $config[0]['logging'] = true;
+        $config[0]['clients']['test_api']['log_channel'] = 'payment_api';
+        $config[0]['clients']['test_api_with_custom_class']['log_channel'] = 'crm_api';
+        $config[0]['clients']['test_api_with_custom_class']['logging'] = false;
+
+        $container = $this->createContainer();
+        $extension = new EightPointsGuzzleExtension();
+        $extension->load($config, $container);
+
+        // the client with its own channel gets its own middleware, tagged with that channel
+        $this->assertTrue($container->hasDefinition('eight_points_guzzle.middleware.symfony_log.test_api'));
+        $middleware = $container->getDefinition('eight_points_guzzle.middleware.symfony_log.test_api');
+        $this->assertSame('%eight_points_guzzle.middleware.symfony_log.class%', $middleware->getClass());
+        $this->assertEquals([new Reference('logger'), new Reference('eight_points_guzzle.symfony_log_formatter')], $middleware->getArguments());
+        $this->assertSame([['channel' => 'payment_api']], $middleware->getTag('monolog.logger'));
+        $this->assertSame(["service('eight_points_guzzle.middleware.symfony_log.test_api')"], $this->getClientSymfonyLogMiddleware($container, 'eight_points_guzzle.client.test_api'));
+
+        // the client without the option keeps using the shared middleware and the default channel
+        $this->assertFalse($container->hasDefinition('eight_points_guzzle.middleware.symfony_log.test_api_with_custom_handler'));
+        $this->assertSame([['channel' => 'eight_points_guzzle']], $container->getDefinition('eight_points_guzzle.middleware.symfony_log')->getTag('monolog.logger'));
+        $this->assertSame(["service('eight_points_guzzle.middleware.symfony_log')"], $this->getClientSymfonyLogMiddleware($container, 'eight_points_guzzle.client.test_api_with_custom_handler'));
+
+        // the client without logging gets no middleware
+        $this->assertFalse($container->hasDefinition('eight_points_guzzle.middleware.symfony_log.test_api_with_custom_class'));
+        $this->assertSame([], $this->getClientSymfonyLogMiddleware($container, 'eight_points_guzzle.client.test_api_with_custom_class'));
+
+        $container->compile();
+        $this->assertInstanceOf(
+            SymfonyLogMiddleware::class,
+            $container->get('eight_points_guzzle.middleware.symfony_log.test_api')
+        );
+    }
+
+    public function testLoadWithLogChannelSharedByClients(): void
+    {
+        $config = $this->getConfigs();
+        $config[0]['logging'] = true;
+        $config[0]['clients']['test_api']['log_channel'] = 'partner_api';
+        $config[0]['clients']['test_api_with_custom_class']['log_channel'] = 'partner_api';
+        // the default channel set explicitly keeps the shared middleware
+        $config[0]['clients']['test_api_with_custom_handler']['log_channel'] = 'eight_points_guzzle';
+
+        $container = $this->createContainer();
+        $extension = new EightPointsGuzzleExtension();
+        $extension->load($config, $container);
+
+        foreach (['test_api', 'test_api_with_custom_class'] as $clientName) {
+            $serviceName = sprintf('eight_points_guzzle.middleware.symfony_log.%s', $clientName);
+            $this->assertSame([['channel' => 'partner_api']], $container->getDefinition($serviceName)->getTag('monolog.logger'));
+            $this->assertSame([sprintf("service('%s')", $serviceName)], $this->getClientSymfonyLogMiddleware($container, sprintf('eight_points_guzzle.client.%s', $clientName)));
+        }
+
+        $this->assertFalse($container->hasDefinition('eight_points_guzzle.middleware.symfony_log.test_api_with_custom_handler'));
+        $this->assertSame(["service('eight_points_guzzle.middleware.symfony_log')"], $this->getClientSymfonyLogMiddleware($container, 'eight_points_guzzle.client.test_api_with_custom_handler'));
+    }
+
+    public function testLoadWithLogChannelWithoutLogging(): void
+    {
+        $config = $this->getConfigs();
+        $config[0]['logging'] = false;
+        $config[0]['clients']['test_api']['log_channel'] = 'payment_api';
+
+        $container = $this->createContainer();
+        $extension = new EightPointsGuzzleExtension();
+        $extension->load($config, $container);
+
+        $this->assertFalse($container->hasDefinition('eight_points_guzzle.middleware.symfony_log.test_api'));
+        $this->assertSame([], $this->getClientSymfonyLogMiddleware($container, 'eight_points_guzzle.client.test_api'));
+        $this->assertSame([], $container->findTaggedServiceIds('monolog.logger'));
+    }
+
+    public function testLogChannelFromEnvironmentVariableIsRejected(): void
+    {
+        $container = $this->createContainer();
+        $container->registerExtension(new EightPointsGuzzleExtension());
+        $container->loadFromExtension('eight_points_guzzle', [
+            'logging' => true,
+            'clients' => ['test_api' => ['log_channel' => '%env(LOG_CHANNEL)%']],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('environment variables are not supported');
+
+        $container->compile();
     }
 
     public function testLoadWithoutLogging(): void
@@ -561,6 +655,23 @@ class EightPointsGuzzleExtensionTest extends TestCase
         return array_filter($handler->getMethodCalls(), function (array $a) {
             return isset($a[1][1]) && $a[1][1] === 'log';
         });
+    }
+
+    /**
+     * @return string[] the expressions of the middlewares pushed as "symfony_log" onto the handler stack of the client
+     */
+    private function getClientSymfonyLogMiddleware(ContainerBuilder $container, string $clientName): array
+    {
+        $clientOptions = $container->getDefinition($clientName)->getArgument(0);
+        $handler = $container->getDefinition((string) $clientOptions['handler']);
+
+        $calls = array_filter($handler->getMethodCalls(), function (array $call) {
+            return $call[0] === 'push' && ($call[1][1] ?? null) === 'symfony_log';
+        });
+
+        return array_values(array_map(function (array $call) {
+            return (string) $call[1][0];
+        }, $calls));
     }
 }
 

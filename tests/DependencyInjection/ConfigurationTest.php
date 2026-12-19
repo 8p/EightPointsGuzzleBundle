@@ -71,6 +71,7 @@ class ConfigurationTest extends TestCase
                 'clients' => [
                     'test_client' => [
                         'logging' => null,
+                        'log_channel' => 'eight_points_guzzle',
                     ],
                 ],
             ]
@@ -136,6 +137,7 @@ class ConfigurationTest extends TestCase
                 'clients' => [
                     'test_client' => [
                         'logging' => null,
+                        'log_channel' => 'eight_points_guzzle',
                     ],
                 ],
             ]
@@ -211,7 +213,7 @@ class ConfigurationTest extends TestCase
             'logging' => false,
             'profiling' => false,
             'slow_response_time' => 0,
-            'clients' => ['test_client' => ['logging' => null, 'options' => ['proxy' => ['http' => 'http://proxy.org']]]],
+            'clients' => ['test_client' => ['logging' => null, 'log_channel' => 'eight_points_guzzle', 'options' => ['proxy' => ['http' => 'http://proxy.org']]]],
         ]), $processedConfig);
     }
 
@@ -359,6 +361,57 @@ class ConfigurationTest extends TestCase
             'logging true maps to REQUEST_AND_RESPONSE' => [true, Logger::LOG_MODE_REQUEST_AND_RESPONSE],
             'logging 1 maps to REQUEST_AND_RESPONSE' => [1, Logger::LOG_MODE_REQUEST_AND_RESPONSE],
             'logging mode name maps to matching constant' => ['request_and_response_headers', Logger::LOG_MODE_REQUEST_AND_RESPONSE_HEADERS],
+        ];
+    }
+
+    public function testLogChannel(): void
+    {
+        $config = [
+            'eight_points_guzzle' => [
+                'clients' => [
+                    'default_channel' => [],
+                    'own_channel' => [
+                        'log_channel' => 'payment_api',
+                    ],
+                ],
+            ],
+        ];
+
+        $processor = new Processor();
+        $processedConfig = $processor->processConfiguration(new Configuration('eight_points_guzzle'), $config);
+
+        $this->assertSame('eight_points_guzzle', $processedConfig['clients']['default_channel']['log_channel']);
+        $this->assertSame('payment_api', $processedConfig['clients']['own_channel']['log_channel']);
+    }
+
+    /**
+     * @dataProvider provideInvalidLogChannelValues
+     */
+    public function testInvalidLogChannel(string|int|null $logChannel): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('log_channel must be a non-empty string');
+
+        $config = [
+            'eight_points_guzzle' => [
+                'clients' => [
+                    'test_client' => [
+                        'log_channel' => $logChannel,
+                    ],
+                ],
+            ],
+        ];
+
+        $processor = new Processor();
+        $processor->processConfiguration(new Configuration('eight_points_guzzle'), $config);
+    }
+
+    public function provideInvalidLogChannelValues(): array
+    {
+        return [
+            'empty string' => [''],
+            'integer' => [1],
+            'null' => [null],
         ];
     }
 

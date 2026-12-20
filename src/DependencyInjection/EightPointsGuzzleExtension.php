@@ -174,6 +174,8 @@ class EightPointsGuzzleExtension extends Extension
             $this->defineLogMiddleware($container, $handler, $clientName, $loggerName);
             $this->defineRequestTimeMiddleware($container, $handler, $clientName, $loggerName);
 
+            // load() always passes "log_channel" (the configuration has a default), but a subclass can call this
+            // protected method with options built before the option existed (9.1)
             $logChannel = $options['log_channel'] ?? Configuration::DEFAULT_LOG_CHANNEL;
             if ($logChannel === Configuration::DEFAULT_LOG_CHANNEL) {
                 $this->attachSymfonyLogMiddlewareToHandler($handler);

@@ -39,6 +39,7 @@ eight_points_guzzle:
             logging: request
 
             # Monolog channel of the log lines of this client (since 9.1); default: eight_points_guzzle
+            # Only used when logging is enabled for the client (see `logging`): it doesn't enable it.
             # Read more here: https://github.com/8p/EightPointsGuzzleBundle/blob/master/src/Resources/doc/logging.md
             log_channel: payment_api
 

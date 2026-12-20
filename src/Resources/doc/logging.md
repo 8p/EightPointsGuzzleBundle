@@ -102,7 +102,8 @@ As above, declare the channel when a handler lists it. The channel can be one yo
 `Psr\Log\LoggerInterface $paymentApiLogger` argument. The name is used when the container is built,
 so it can't come from an environment variable.
 
-Clients without the option keep the `eight_points_guzzle` channel.
+The option only chooses the channel: it doesn't enable logging, so the client logs only when logging is
+enabled for it (see [Enable logging](#enable-logging)). Clients without the option keep the `eight_points_guzzle` channel.
 
 ## Change the format
 

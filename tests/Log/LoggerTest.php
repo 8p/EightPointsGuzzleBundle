@@ -8,6 +8,7 @@ use EightPoints\Bundle\GuzzleBundle\Log\LoggerInterface;
 use EightPoints\Bundle\GuzzleBundle\Log\LogMessage;
 use EightPoints\Bundle\GuzzleBundle\Log\LogRequest;
 use EightPoints\Bundle\GuzzleBundle\Log\LogResponse;
+use EightPoints\Bundle\GuzzleBundle\Log\TransferTimings;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
@@ -234,5 +235,22 @@ class LoggerTest extends TestCase
         $message = $logger->getMessages()[$requestId];
 
         $this->assertNotNull($message->getTransferTime());
+    }
+
+    /**
+     * @covers \EightPoints\Bundle\GuzzleBundle\Log\Logger::addTransferTimingsByRequestId
+     */
+    public function testTransferTimingsByRequestId(): void
+    {
+        $logger = new Logger();
+        $logger->log(LogLevel::INFO, 'message', ['requestId' => 'id']);
+        $this->assertNull($logger->getMessages()['id']->getTransferTimings());
+
+        $timings = new TransferTimings(['dns' => 0.1]);
+        $logger->addTransferTimingsByRequestId('id', $timings);
+        $logger->addTransferTimingsByRequestId('unknown', $timings);
+
+        $this->assertSame($timings, $logger->getMessages()['id']->getTransferTimings());
+        $this->assertCount(1, $logger->getMessages());
     }
 }

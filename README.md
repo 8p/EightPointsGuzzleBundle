@@ -223,6 +223,15 @@ For more information, read the docs on [intercepting requests and responses](src
 ### Symfony Debug Toolbar / Profiler
 <img src="/src/Resources/doc/img/debug_logs.png" alt="Debug Logs" title="Symfony Debug Toolbar - Guzzle Logs" style="width: 360px" />
 
+The Guzzle panel shows how the time of each request was spent: DNS lookup, TCP connection, TLS handshake, waiting for
+the response and download. Phases that did not happen are hidden (e.g. a reused connection has no TCP connection and TLS handshake).
+When a request fails before the response is complete, the time after the last completed connection phase is shown as "Until failure".
+
+The breakdown comes from cURL, so it is not available with the `stream` option or a mock handler. The time spent on sending
+the request is shown separately on PHP 8.4+ with libcurl 8.10+, otherwise it is a part of the waiting time.
+Waiting and download are shown together for requests with the `Expect: 100-Continue` header (Guzzle adds it to bodies over 1 MB),
+because cURL can't tell when the real response started.
+
 ### Logging
 
 When logging is enabled (`logging` option, enabled by default only when `%kernel.debug%` is true), all requests are logged

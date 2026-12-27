@@ -5,6 +5,7 @@ namespace EightPoints\Bundle\GuzzleBundle\Middleware;
 use EightPoints\Bundle\GuzzleBundle\DataCollector\HttpDataCollector;
 use EightPoints\Bundle\GuzzleBundle\Log\Logger;
 use EightPoints\Bundle\GuzzleBundle\Log\LoggerInterface;
+use EightPoints\Bundle\GuzzleBundle\Log\TransferTimings;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 
@@ -48,6 +49,7 @@ class RequestTimeMiddleware
 
             if (($this->logger instanceof Logger) && $requestId) {
                 $this->logger->addTransferTimeByRequestId($requestId, (float) $stats->getTransferTime());
+                $this->logger->addTransferTimingsByRequestId($requestId, TransferTimings::fromTransferStats($stats));
             }
         };
     }

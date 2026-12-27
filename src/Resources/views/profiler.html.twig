@@ -64,6 +64,30 @@
                             </tr>
                         </table>
 
+                        {% if message.transferTimings %}
+                            {% set phase_labels = {
+                                dns: 'DNS lookup',
+                                connect: 'TCP connection',
+                                tls: 'TLS handshake',
+                                send: 'Sending request',
+                                wait: 'Waiting for response',
+                                download: 'Download',
+                                wait_and_download: 'Waiting and download',
+                                until_failure: 'Until failure'
+                            } %}
+
+                            <h4>Timing</h4>
+
+                            <table>
+                                {% for phase, duration in message.transferTimings.phases %}
+                                    <tr>
+                                        <th>{{ phase_labels[phase] ?? phase }}</th>
+                                        <td>{{ '%0.2f'|format(duration * 1000) }} ms</td>
+                                    </tr>
+                                {% endfor %}
+                            </table>
+                        {% endif %}
+
                         <div class="gb_request_request">
                             <h4>
                                 <a href="javascript: void(0);">

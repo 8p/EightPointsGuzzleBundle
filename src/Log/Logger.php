@@ -110,4 +110,11 @@ class Logger implements LoggerInterface, ResetInterface
             $this->messages[$requestId]->setTransferTime($transferTime);
         }
     }
+
+    public function addTransferTimingsByRequestId(string $requestId, ?TransferTimings $transferTimings): void
+    {
+        if (array_key_exists($requestId, $this->messages)) {
+            $this->messages[$requestId]->setTransferTimings($transferTimings);
+        }
+    }
 }

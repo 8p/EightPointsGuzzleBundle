@@ -71,6 +71,25 @@ class RequestTimeMiddlewareTest extends TestCase
         $this->assertEquals(3.14, $httpDataCollector->getTotalTime());
     }
 
+    public function testTimingsAreAddedToLogMessage(): void
+    {
+        $logger = new Logger();
+        $httpDataCollector = new HttpDataCollector([$logger], 0);
+        $logger->info('', ['requestId' => 'id']);
+
+        $request = new Request('GET', 'http://test.com');
+        $handler = new MockHandler([new Response(200)]);
+        (new RequestTimeMiddleware($logger, $httpDataCollector))($handler)($request, ['request_id' => 'id']);
+
+        $transferStats = new TransferStats($request, new Response(200), 3.0, 0, ['namelookup_time' => 1.0, 'starttransfer_time' => 2.0]);
+        call_user_func($handler->getLastOptions()['on_stats'], $transferStats);
+
+        $message = $logger->getMessages()['id'];
+        $this->assertSame(3.0, $message->getTransferTime());
+        $this->assertNotNull($message->getTransferTimings());
+        $this->assertSame(['dns' => 1.0, 'wait' => 1.0, 'download' => 1.0], $message->getTransferTimings()->getPhases());
+    }
+
     /**
      * @return callable|MockObject
      */
